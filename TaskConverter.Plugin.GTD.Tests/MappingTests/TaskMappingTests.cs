@@ -611,8 +611,8 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
         Assert.Equal(gtdTaskModel.DueDate, taskAppTaskModel.Due!.GetLocalDateTime(CurrentDateTimeZone));
         Assert.Equal(gtdTaskModel.Completed, taskAppTaskModel.Completed!.GetLocalDateTime(CurrentDateTimeZone));
         var hideUntil = taskAppTaskModel.Properties.Get<CalDateTime>(IntermediateFormatPropertyNames.HideUntil);
-        var hideUntilMilliseconds = new DateTimeOffset(hideUntil?.Value ?? new DateTime()).ToUnixTimeMilliseconds();
-        Assert.Equal(gtdTaskModel.HideUntil, hideUntilMilliseconds);
+        Assert.NotNull(hideUntil);
+        Assert.Equal(gtdTaskModel.HideUntil, hideUntil.GetInstant().ToUnixTimeMilliseconds());
     }
 
     private void AssertTaskKeywords(GTDTaskModel gtdTaskModel, Calendar taskAppDataModel)

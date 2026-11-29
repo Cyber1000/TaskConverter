@@ -28,7 +28,7 @@ public class MapReminderFromIntermediateFormat(DateTimeZone dateTimeZone) : IVal
 
         if (alarm.DateTime != null)
         {
-            return new DateTimeOffset(alarm.DateTime.Value).ToUnixTimeMilliseconds();
+            return alarm.DateTime.GetInstant().ToUnixTimeMilliseconds();
         }
         else if (source.Due == null)
         {
@@ -36,7 +36,7 @@ public class MapReminderFromIntermediateFormat(DateTimeZone dateTimeZone) : IVal
         }
         else
         {
-            var dueDate = new DateTimeOffset(source.Due.Value).ToUnixTimeMilliseconds();
+            var dueDate = source.Due.GetInstant().ToUnixTimeMilliseconds();
             if (alarm.Duration.HasValue)
             {
                 // attention: alarm.Duration is negative, so we have to invert this here
