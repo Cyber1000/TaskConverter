@@ -471,6 +471,33 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
     }
 
     [Fact]
+    public void Map_DateOnlyDue_StaysADateWithoutTime()
+    {
+        var todo = Create.A.Todo().Build();
+        todo.Due = new CalDateTime(2026, 3, 1);
+        var calendar = Create.A.Calendar().WithTask(todo).Build();
+
+        var task = Assert.Single(TestConverter.MapFromIntermediateFormat(calendar).Task!);
+
+        Assert.Equal(new LocalDateTime(2026, 3, 1, 0, 0), task.DueDate);
+        Assert.False(task.DueTimeSet);
+    }
+
+    [Fact]
+    public void Map_FloatingDue_IsReadInConfiguredZone()
+    {
+        var todo = Create.A.Todo().Build();
+        todo.Due = new CalDateTime(2026, 3, 1, 9, 0, 0);
+        var calendar = Create.A.Calendar().WithTask(todo).Build();
+
+        var task = Assert.Single(TestConverter.MapFromIntermediateFormat(calendar).Task!);
+
+        // Floating means wall time of the viewer, here TimeZoneId Europe/Vienna, not UTC.
+        Assert.Equal(new LocalDateTime(2026, 3, 1, 9, 0), task.DueDate);
+        Assert.True(task.DueTimeSet);
+    }
+
+    [Fact]
     public void Map_AbsoluteTriggerWithoutCarriedAlarm_BecomesAlarmInConfiguredZone()
     {
         // A foreign VTODO: only the VALARM trigger, no carried alarm property.
@@ -524,7 +551,7 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
         var gtdRemappedTaskModel = GetTaskById(gtdDataMappedRemappedModel, TestConstants.DefaultTaskId)!;
 
         var taskAppTaskModelHideUntil = taskAppTaskModel.Properties.Get<CalDateTime>(IntermediateFormatPropertyNames.HideUntil);
-        Assert.Equal(hideUntil, taskAppTaskModelHideUntil?.GetInstant());
+        Assert.Equal(hideUntil, taskAppTaskModelHideUntil?.GetInstant(CurrentDateTimeZone));
         Assert.Equal(hideInMilliseconds, gtdRemappedTaskModel.HideUntil);
         Assert.Equal(hide, gtdRemappedTaskModel.Hide);
     }
@@ -626,7 +653,7 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
         Assert.Equal(gtdTaskModel.Completed, taskAppTaskModel.Completed!.GetLocalDateTime(CurrentDateTimeZone));
         var hideUntil = taskAppTaskModel.Properties.Get<CalDateTime>(IntermediateFormatPropertyNames.HideUntil);
         Assert.NotNull(hideUntil);
-        Assert.Equal(gtdTaskModel.HideUntil, hideUntil.GetInstant().ToUnixTimeMilliseconds());
+        Assert.Equal(gtdTaskModel.HideUntil, hideUntil.GetInstant(CurrentDateTimeZone).ToUnixTimeMilliseconds());
     }
 
     private void AssertTaskKeywords(GTDTaskModel gtdTaskModel, Calendar taskAppDataModel)

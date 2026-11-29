@@ -1,3 +1,4 @@
+using NodaTime;
 using AutoMapper;
 using Ical.Net;
 using Ical.Net.CalendarComponents;
@@ -12,7 +13,7 @@ public class AfterMapTodoFromIntermediateFormat : IMappingAction<Todo, GTDTaskMo
 {
     public void Process(Todo source, GTDTaskModel destination, ResolutionContext context)
     {
-        MapHide(source, destination);
+        MapHide(source, destination, context.GetSettingsProvider().CurrentDateTimeZone);
         MapFloatingDate(source, destination);
         MapStarred(source, destination);
         MapRepetition(source, destination, context);
@@ -97,11 +98,11 @@ public class AfterMapTodoFromIntermediateFormat : IMappingAction<Todo, GTDTaskMo
         destination.RepeatNew = CreateGTDRepeatInfoModel(source.RecurrenceRule);
     }
 
-    private static void MapHide(Todo source, GTDTaskModel destination)
+    private static void MapHide(Todo source, GTDTaskModel destination, DateTimeZone timeZone)
     {
         var hideUntil = source.Properties.GetCalDateTime(IntermediateFormatPropertyNames.HideUntil);
         if (hideUntil != null)
-            destination.HideUntil = hideUntil.GetInstant().ToUnixTimeMilliseconds();
+            destination.HideUntil = hideUntil.GetInstant(timeZone).ToUnixTimeMilliseconds();
     }
 
     private static GTDRepeatInfoModel? CreateGTDRepeatInfoModel(RecurrenceRule? recurrencePattern)

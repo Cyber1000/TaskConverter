@@ -7,11 +7,16 @@ namespace TaskConverter.Plugin.GTD.Utils
     {
         public static LocalDateTime GetLocalDateTime(this CalDateTime dateTime, DateTimeZone timeZone)
         {
-            return dateTime.GetInstant().InZone(timeZone).LocalDateTime;
+            return dateTime.GetInstant(timeZone).InZone(timeZone).LocalDateTime;
         }
 
-        public static Instant GetInstant(this CalDateTime dateTime)
+        /// <param name="timeZone">Zone for floating and date-only values, which RFC 5545 defines as
+        /// local time of the viewer; UTC and TZID values carry their own zone.</param>
+        public static Instant GetInstant(this CalDateTime dateTime, DateTimeZone timeZone)
         {
+            if (dateTime.IsFloating)
+                return LocalDateTime.FromDateTime(dateTime.Value).InZoneLeniently(timeZone).ToInstant();
+
             // Value has DateTimeKind.Unspecified even for UTC; anything that reads it as local time
             // (new DateTimeOffset, ToUniversalTime) shifts by the machine's offset. AsUtc honours the TZID.
             return Instant.FromDateTimeUtc(dateTime.AsUtc);
