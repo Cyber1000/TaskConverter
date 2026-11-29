@@ -71,6 +71,28 @@ public class TextRoundtripTests(IConversionService<GTDDataModel> testConverter, 
         Assert.Equal(originalTag.Color, remappedTag.Color);
     }
 
+    [Theory]
+    [InlineData("Alpha1", "Alpha 1")]
+    [InlineData("home", "Home")]
+    public void MapThroughText_TagsWhosePropertyNamesCollide_KeepTheirOwnMetaData(string firstTitle, string secondTitle)
+    {
+        // Both names become the same X-DGT-CATEGORY-* property name (sanitized, case insensitive).
+        const int secondTagId = 900;
+        var gtdDataModel = Create
+            .A.GTDDataModel()
+            .AddTag(TestConstants.DefaultTagId, firstTitle)
+            .AddTag(secondTagId, secondTitle)
+            .AddTaskList(() =>
+                [Create.A.GTDTaskModel(TestConstants.DefaultTaskId).WithTags([TestConstants.DefaultTagId, secondTagId]).Build()]
+            )
+            .Build();
+
+        var (_, remapped) = GetMappedInfoThroughText(gtdDataModel);
+
+        Assert.Equal([TestConstants.DefaultTagId, secondTagId], remapped!.Tag!.Select(t => t.Id).Order());
+        Assert.Equal([TestConstants.DefaultTagId, secondTagId], Assert.Single(remapped.Task!).Tag.Order());
+    }
+
     [Fact]
     public void MapThroughText_KeepsTaskKeyWordAssignment()
     {

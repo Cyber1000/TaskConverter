@@ -87,23 +87,25 @@ namespace TaskConverter.Plugin.GTD.Conversion
             // Property names are case insensitive per RFC 5545, and ical.net returns them uppercased
             // when a calendar is parsed from text. A case sensitive lookup silently misses every
             // metadata property and falls back to hash based ids.
-            // Many properties may repeat (RRULE, COMMENT, ...); the metadata appear once per category,
-            // so the first of each name is enough.
-            var properties = recurringComponent.Properties
-                .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            // A lookup, not a dictionary: many properties may repeat (RRULE, COMMENT, ...), and so may a
+            // metadata property name when two categories sanitize to the same one ("home"/"Home").
+            var properties = recurringComponent.Properties.ToLookup(p => p.Name, StringComparer.OrdinalIgnoreCase);
             return recurringComponent.Categories.Select(category => CreateOrGetMetaDataFromIntermediateFormat(properties, category, settingsProvider));
         }
 
-        private static KeyWordMetaData CreateOrGetMetaDataFromIntermediateFormat(Dictionary<string, ICalendarProperty> properties, string category, ISettingsProvider settingsProvider)
+        private static KeyWordMetaData CreateOrGetMetaDataFromIntermediateFormat(ILookup<string, ICalendarProperty> properties, string category, ISettingsProvider settingsProvider)
         {
             var (categoryNameWithType, _) = GetCategoryAndKeyWordTypeFromIntermediateFormat(category, settingsProvider, false);
-            if (properties.TryGetValue(IntermediateFormatPropertyNames.CategoryMetaData(categoryNameWithType), out var prop) && prop.Value is string existingMeta)
-            {
-                var keyWordMetaData = existingMeta.KeyWordMetaDataFromString();
-                if (keyWordMetaData.HasValue)
-                    return keyWordMetaData.Value;
-            }
+            var candidates = properties[IntermediateFormatPropertyNames.CategoryMetaData(categoryNameWithType)]
+                .Select(p => p.Value is string meta ? meta.KeyWordMetaDataFromString() : null)
+                .OfType<KeyWordMetaData>()
+                .ToList();
+            // Among colliding names the stored name decides. A single candidate is taken as is, so a
+            // category renamed only in case keeps its metadata as before.
+            var match = candidates.Where(c => c.Name == category).Cast<KeyWordMetaData?>().FirstOrDefault()
+                ?? (candidates.Count == 1 ? candidates[0] : null);
+            if (match.HasValue)
+                return match.Value;
 
             var timeZone = settingsProvider.CurrentDateTimeZone;
             var now = DateTimeExtensions.GetCurrentDateTime(timeZone);
