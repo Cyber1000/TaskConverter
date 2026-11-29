@@ -87,7 +87,11 @@ namespace TaskConverter.Plugin.GTD.Conversion
             // Property names are case insensitive per RFC 5545, and ical.net returns them uppercased
             // when a calendar is parsed from text. A case sensitive lookup silently misses every
             // metadata property and falls back to hash based ids.
-            var properties = recurringComponent.Properties.ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
+            // Many properties may repeat (RRULE, COMMENT, ...); the metadata appear once per category,
+            // so the first of each name is enough.
+            var properties = recurringComponent.Properties
+                .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             return recurringComponent.Categories.Select(category => CreateOrGetMetaDataFromIntermediateFormat(properties, category, settingsProvider));
         }
 

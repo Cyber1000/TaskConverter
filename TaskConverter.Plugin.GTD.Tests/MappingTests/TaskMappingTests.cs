@@ -458,6 +458,18 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
     }
 
     [Fact]
+    public void Map_RepeatedProperty_DoesNotThrow()
+    {
+        var todo = Create.A.Todo().Build();
+        todo.Properties.Add(new CalendarProperty("COMMENT", "a"));
+        todo.Properties.Add(new CalendarProperty("COMMENT", "b"));
+        var calendar = Create.A.Calendar().WithTask(todo).Build();
+
+        var ex = Record.Exception(() => TestConverter.MapFromIntermediateFormat(calendar));
+        Assert.Null(ex);
+    }
+
+    [Fact]
     public void Map_MultipleAlarmsWithFalseAllowIncompleteMappingIfMoreThanOneItem_ThrowsException()
     {
         CurrentSettingsProvider.AllowIncompleteMappingIfMoreThanOneItem = false;
