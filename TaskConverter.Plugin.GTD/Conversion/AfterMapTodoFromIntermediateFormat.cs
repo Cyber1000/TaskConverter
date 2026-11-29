@@ -85,11 +85,9 @@ public class AfterMapTodoFromIntermediateFormat : IMappingAction<Todo, GTDTaskMo
         else
             destination.RepeatFrom = source.Start?.Equals(source.Due) ?? true ? GTDRepeatFrom.FromDueDate : GTDRepeatFrom.FromCompletion;
 
-        // ical.net still parses several RRULEs into the obsolete list, and only there can we tell that
-        // the single RecurrenceRule silently dropped the rest.
-#pragma warning disable CS0618
-        if (source.RecurrenceRules?.Count > 1)
-#pragma warning restore CS0618
+        // RecurrenceRule silently returns only the first of several RRULEs; the raw properties still
+        // hold all of them, so count there.
+        if (source.Properties.AllOf("RRULE").Count() > 1)
         {
             if (settingsProvider.AllowIncompleteMappingIfMoreThanOneItem())
                 Console.WriteLine("More than one RecurrenceRule, can only convert the first.");
