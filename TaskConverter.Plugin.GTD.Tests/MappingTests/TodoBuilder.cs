@@ -24,7 +24,7 @@ public class TodoBuilder
     private CalDateTime _created = new(DateTime.UtcNow);
     private CalDateTime _lastModified = new(DateTime.UtcNow);
     private readonly IList<string> _categories = [];
-    private readonly List<RecurrenceRule> _recurrenceRules = [];
+    private readonly List<RecurrencePattern> _recurrenceRules = [];
     private readonly List<Alarm> _alarms = [];
     private string _status = ToDoParticipationStatus.InProcess;
 
@@ -80,7 +80,7 @@ public class TodoBuilder
         return this;
     }
 
-    public TodoBuilder AddRecurrenceRule(RecurrenceRule recurrenceRule)
+    public TodoBuilder AddRecurrenceRule(RecurrencePattern recurrenceRule)
     {
         _recurrenceRules.Add(recurrenceRule);
         return this;
@@ -110,7 +110,9 @@ public class TodoBuilder
             Status = _status,
         };
         _alarms.ForEach(a => todo.Alarms.Add(a));
-        // Raw properties, because the RecurrenceRule property holds only one rule.
+        // Raw properties, because the RecurrenceRule property holds only one rule. RecurrencePattern
+        // because that is what the parser produces; Ical.Net 5.2's RecurrenceRule getter throws on a
+        // raw property holding the base type.
         _recurrenceRules.ForEach(r => todo.Properties.Add(new CalendarProperty("RRULE", r)));
 
         return todo;

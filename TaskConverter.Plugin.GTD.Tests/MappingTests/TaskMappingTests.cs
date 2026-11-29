@@ -446,15 +446,16 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
     }
 
     [Fact]
-    public void Map_MultipleRecurrencesWithTrueAllowIncompleteMappingIfMoreThanOneItem_DoesNotThrow()
+    public void Map_MultipleRecurrencesWithTrueAllowIncompleteMappingIfMoreThanOneItem_ConvertsTheFirst()
     {
         CurrentSettingsProvider.AllowIncompleteMappingIfMoreThanOneItem = true;
 
         var todo = Create.A.Todo().AddRecurrenceRule(new RecurrencePattern(FrequencyType.Daily, 5)).AddRecurrenceRule(new RecurrencePattern(FrequencyType.Weekly, 10)).Build();
         var calendar = Create.A.Calendar().WithTask(todo).Build();
 
-        var ex = Record.Exception(() => TestConverter.MapFromIntermediateFormat(calendar));
-        Assert.Null(ex);
+        var gtdDataModel = TestConverter.MapFromIntermediateFormat(calendar);
+
+        Assert.Equal(new GTDRepeatInfoModel(5, TaskConverter.Plugin.GTD.Model.Period.Day), Assert.Single(gtdDataModel.Task!).RepeatNew);
     }
 
     [Fact]
