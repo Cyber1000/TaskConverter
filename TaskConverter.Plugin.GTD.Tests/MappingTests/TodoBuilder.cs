@@ -106,7 +106,11 @@ public class TodoBuilder
             Description = _description,
             Created = _created,
             LastModified = _lastModified,
+            // The obsolete list is the only way to build a todo with several RRULEs, which the
+            // "more than one rule" tests need.
+#pragma warning disable CS0618
             RecurrenceRules = _recurrencePatterns,
+#pragma warning restore CS0618
             Categories = _categories,
             Status = _status,
         };

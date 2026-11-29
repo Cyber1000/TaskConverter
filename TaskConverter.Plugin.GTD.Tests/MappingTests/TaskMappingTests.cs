@@ -324,7 +324,7 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
         var (taskAppDataModel, gtdDataMappedRemappedModel) = GetMappedInfo(gtdDataModel);
         var taskAppTaskModel = GetTodoById(taskAppDataModel, TestConstants.DefaultTaskId)!;
         var gtdRemappedTaskModel = GetTaskById(gtdDataMappedRemappedModel, TestConstants.DefaultTaskId)!;
-        var taskAppRepeatInfo = taskAppTaskModel.RecurrenceRules.FirstOrDefault();
+        var taskAppRepeatInfo = taskAppTaskModel.RecurrenceRule;
 
         Assert.Equal(expectTaskAppRepeatInfo, taskAppRepeatInfo != null);
         var expectedStartDate = GetExpectedStartDate(repeatFromDueDate, taskAppTaskModel);

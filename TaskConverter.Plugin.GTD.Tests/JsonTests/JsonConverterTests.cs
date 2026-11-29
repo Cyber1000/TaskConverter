@@ -2,7 +2,6 @@ using System.IO.Abstractions.TestingHelpers;
 using System.Text;
 using System.Text.Json.JsonDiffPatch;
 using System.Xml;
-using Newtonsoft.Json;
 using NodaTime;
 using TaskConverter.Plugin.GTD.Model;
 using TaskConverter.Plugin.GTD.Tests.Utils;
