@@ -90,10 +90,11 @@ namespace TaskConverter.Plugin.GTD.Conversion
             // A lookup, not a dictionary: many properties may repeat (RRULE, COMMENT, ...), and so may a
             // metadata property name when two categories sanitize to the same one ("home"/"Home").
             var properties = recurringComponent.Properties.ToLookup(p => p.Name, StringComparer.OrdinalIgnoreCase);
-            return recurringComponent.Categories.Select(category => CreateOrGetMetaDataFromIntermediateFormat(properties, category, settingsProvider));
+            var categories = recurringComponent.Categories.ToHashSet(StringComparer.Ordinal);
+            return recurringComponent.Categories.Select(category => CreateOrGetMetaDataFromIntermediateFormat(properties, categories, category, settingsProvider));
         }
 
-        private static KeyWordMetaData CreateOrGetMetaDataFromIntermediateFormat(ILookup<string, ICalendarProperty> properties, string category, ISettingsProvider settingsProvider)
+        private static KeyWordMetaData CreateOrGetMetaDataFromIntermediateFormat(ILookup<string, ICalendarProperty> properties, ISet<string> categories, string category, ISettingsProvider settingsProvider)
         {
             var (categoryNameWithType, _) = GetCategoryAndKeyWordTypeFromIntermediateFormat(category, settingsProvider, false);
             var candidates = properties[IntermediateFormatPropertyNames.CategoryMetaData(categoryNameWithType)]
@@ -101,9 +102,10 @@ namespace TaskConverter.Plugin.GTD.Conversion
                 .OfType<KeyWordMetaData>()
                 .ToList();
             // Among colliding names the stored name decides. A single candidate is taken as is, so a
-            // category renamed only in case keeps its metadata as before.
+            // category renamed only in case keeps its metadata as before - unless it belongs by name
+            // to another category of this component, which then needs it itself.
             var match = candidates.Where(c => c.Name == category).Cast<KeyWordMetaData?>().FirstOrDefault()
-                ?? (candidates.Count == 1 ? candidates[0] : null);
+                ?? (candidates.Count == 1 && !categories.Contains(candidates[0].Name) ? candidates[0] : null);
             if (match.HasValue)
                 return match.Value;
 

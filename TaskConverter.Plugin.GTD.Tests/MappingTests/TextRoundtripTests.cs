@@ -1,3 +1,5 @@
+using TaskConverter.Plugin.Base.ConversionHelper;
+using Ical.Net;
 using Ical.Net.Serialization;
 using NodaTime;
 using TaskConverter.Plugin.Base;
@@ -91,6 +93,49 @@ public class TextRoundtripTests(IConversionService<GTDDataModel> testConverter, 
 
         Assert.Equal([TestConstants.DefaultTagId, secondTagId], remapped!.Tag!.Select(t => t.Id).Order());
         Assert.Equal([TestConstants.DefaultTagId, secondTagId], Assert.Single(remapped.Task!).Tag.Order());
+    }
+
+    [Fact]
+    public void MapThroughText_CollidingMetaDataMatchingNoCategory_FallsBackToHashIds()
+    {
+        const int secondTagId = 900;
+        var gtdDataModel = Create
+            .A.GTDDataModel()
+            .AddTag(TestConstants.DefaultTagId, "home")
+            .AddTag(secondTagId, "Home")
+            .AddTaskList(() =>
+                [Create.A.GTDTaskModel(TestConstants.DefaultTaskId).WithTags([TestConstants.DefaultTagId, secondTagId]).Build()]
+            )
+            .Build();
+        var icsText = string.Join("\r\n", UnfoldedLines(new CalendarSerializer().SerializeToString(TestConverter.MapToIntermediateFormat(gtdDataModel))!))
+            .Replace("\"Name\":\"home\"", "\"Name\":\"renamed1\"")
+            .Replace("\"Name\":\"Home\"", "\"Name\":\"renamed2\"");
+
+        var remapped = TestConverter.MapFromIntermediateFormat(Calendar.Load(icsText)!);
+
+        // Neither stored entry belongs to either category, so neither may borrow one.
+        Assert.Equal(new[] { "home".ToIntWithHashFallback(), "Home".ToIntWithHashFallback() }.Order(), remapped.Tag!.Select(t => t.Id).Order());
+    }
+
+    [Fact]
+    public void MapThroughText_SingleMetaDataClaimedByAnotherCategory_IsNotBorrowed()
+    {
+        const int secondTagId = 900;
+        var gtdDataModel = Create
+            .A.GTDDataModel()
+            .AddTag(TestConstants.DefaultTagId, "home")
+            .AddTag(secondTagId, "Home")
+            .AddTaskList(() =>
+                [Create.A.GTDTaskModel(TestConstants.DefaultTaskId).WithTags([TestConstants.DefaultTagId, secondTagId]).Build()]
+            )
+            .Build();
+        // As if another client had dropped the entry of "Home".
+        var lines = UnfoldedLines(new CalendarSerializer().SerializeToString(TestConverter.MapToIntermediateFormat(gtdDataModel))!)
+            .Where(line => !(line.StartsWith("X-DGT-CATEGORY-", StringComparison.OrdinalIgnoreCase) && line.Contains("\"Name\":\"Home\"")));
+
+        var remapped = TestConverter.MapFromIntermediateFormat(Calendar.Load(string.Join("\r\n", lines))!);
+
+        Assert.Equal(new[] { TestConstants.DefaultTagId, "Home".ToIntWithHashFallback() }.Order(), remapped.Tag!.Select(t => t.Id).Order());
     }
 
     [Fact]
