@@ -7,6 +7,11 @@ namespace TaskConverter.Plugin.GTD.Utils
     {
         public static LocalDateTime GetLocalDateTime(this CalDateTime dateTime, DateTimeZone timeZone)
         {
+            // A floating wall time is already the answer; the detour via an instant would move one
+            // that falls into a DST gap.
+            if (dateTime.IsFloating)
+                return LocalDateTime.FromDateTime(dateTime.Value);
+
             return dateTime.GetInstant(timeZone).InZone(timeZone).LocalDateTime;
         }
 

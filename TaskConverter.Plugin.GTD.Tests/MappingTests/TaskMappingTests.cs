@@ -498,6 +498,47 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
     }
 
     [Fact]
+    public void Map_FloatingDueInDstGap_KeepsItsWallTime()
+    {
+        var todo = Create.A.Todo().Build();
+        // 02:30 does not exist in Europe/Vienna on that day; the GTD field is a wall time anyway.
+        todo.Due = new CalDateTime(2026, 3, 29, 2, 30, 0);
+        var calendar = Create.A.Calendar().WithTask(todo).Build();
+
+        var task = Assert.Single(TestConverter.MapFromIntermediateFormat(calendar).Task!);
+
+        Assert.Equal(new LocalDateTime(2026, 3, 29, 2, 30), task.DueDate);
+    }
+
+    [Fact]
+    public void Map_ReminderRelativeToDateOnlyDue_CountsFromMidnightInConfiguredZone()
+    {
+        // 17 minutes is no fixed GTD offset, so the reminder becomes an absolute time.
+        var trigger = new Trigger { Duration = Ical.Net.DataTypes.Duration.FromMinutes(-17) };
+        var todo = Create.A.Todo().AddAlarm(new Alarm { Trigger = trigger }).Build();
+        todo.Due = new CalDateTime(2026, 3, 1);
+        var calendar = Create.A.Calendar().WithTask(todo).Build();
+
+        var task = Assert.Single(TestConverter.MapFromIntermediateFormat(calendar).Task!);
+
+        // Midnight in Europe/Vienna is 23:00 UTC the day before.
+        var expected = new DateTimeOffset(2026, 2, 28, 23, 0, 0, TimeSpan.Zero).AddMinutes(-17).ToUnixTimeMilliseconds();
+        Assert.Equal(expected, task.Reminder);
+    }
+
+    [Fact]
+    public void Map_FloatingHideUntil_IsReadInConfiguredZone()
+    {
+        var todo = Create.A.Todo().Build();
+        todo.Properties.Add(new CalendarProperty(IntermediateFormatPropertyNames.HideUntil, "20260301T090000"));
+        var calendar = Create.A.Calendar().WithTask(todo).Build();
+
+        var task = Assert.Single(TestConverter.MapFromIntermediateFormat(calendar).Task!);
+
+        Assert.Equal(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(), task.HideUntil);
+    }
+
+    [Fact]
     public void Map_AbsoluteTriggerWithoutCarriedAlarm_BecomesAlarmInConfiguredZone()
     {
         // A foreign VTODO: only the VALARM trigger, no carried alarm property.
