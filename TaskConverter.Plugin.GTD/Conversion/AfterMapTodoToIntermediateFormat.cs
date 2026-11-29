@@ -59,7 +59,7 @@ public class AfterMapTodoToIntermediateFormat : IMappingAction<GTDTaskModel, Tod
         var startOfRecurrence = GetRecurrenceStart(source.RepeatFrom, source.DueDate, source.Completed, source.StartDate, source.Created);
         destination.Start = context.Mapper.Map<CalDateTime>(startOfRecurrence);
 
-        destination.RecurrenceRules = CreateRecurrenceRule(source.RepeatNew.Value);
+        destination.RecurrenceRule = CreateRecurrenceRule(source.RepeatNew.Value);
 
         static LocalDateTime? GetRecurrenceStart(GTDRepeatFrom repeatFrom, LocalDateTime? dueDate, LocalDateTime? completed, LocalDateTime? startDate, LocalDateTime created)
         {
@@ -119,10 +119,10 @@ public class AfterMapTodoToIntermediateFormat : IMappingAction<GTDTaskModel, Tod
         return new Alarm { Trigger = trigger };
     }
 
-    private static List<RecurrencePattern> CreateRecurrenceRule(GTDRepeatInfoModel repeatInfo)
+    private static RecurrenceRule CreateRecurrenceRule(GTDRepeatInfoModel repeatInfo)
     {
         if (repeatInfo.Pattern != RepeatPattern.Interval)
-            return [new(FrequencyType.Weekly, 1) { ByDay = repeatInfo.Pattern.ToByDay() }];
+            return new(FrequencyType.Weekly, 1) { ByDay = repeatInfo.Pattern.ToByDay() };
 
         var freq = repeatInfo.Period switch
         {
@@ -133,6 +133,6 @@ public class AfterMapTodoToIntermediateFormat : IMappingAction<GTDTaskModel, Tod
             _ => throw new ArgumentOutOfRangeException($"{repeatInfo.Period} not supported"),
         };
 
-        return [new(freq, repeatInfo.Interval)];
+        return new(freq, repeatInfo.Interval);
     }
 }

@@ -33,7 +33,8 @@ public class RepeatModeMappingTests(IConversionService<GTDDataModel> testConvert
 
         var (intermediateModel, _) = GetMappedInfo(gtdDataModel);
 
-        var recurrence = Assert.Single(Assert.Single(intermediateModel!.Todos).RecurrenceRules);
+        var recurrence = Assert.Single(intermediateModel!.Todos).RecurrenceRule;
+        Assert.NotNull(recurrence);
         Assert.Equal(FrequencyType.Weekly, recurrence.Frequency);
         Assert.Equal(expectedDays.Order(), recurrence.ByDay.Select(d => d.DayOfWeek).Order());
     }

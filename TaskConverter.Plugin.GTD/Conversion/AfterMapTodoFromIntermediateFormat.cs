@@ -80,19 +80,21 @@ public class AfterMapTodoFromIntermediateFormat : IMappingAction<Todo, GTDTaskMo
         // due date cannot reconstruct it. The comparison stays as a fallback for foreign calendars.
         if (Enum.TryParse<GTDRepeatFrom>(source.Properties.Get<string>(IntermediateFormatPropertyNames.RepeatFrom), ignoreCase: true, out var carriedRepeatFrom))
             destination.RepeatFrom = carriedRepeatFrom;
-        else if (!source.RecurrenceRules?.Any() ?? true)
+        else if (source.RecurrenceRule == null)
             destination.RepeatFrom = GTDRepeatFrom.FromDueDate;
         else
             destination.RepeatFrom = source.Start?.Equals(source.Due) ?? true ? GTDRepeatFrom.FromDueDate : GTDRepeatFrom.FromCompletion;
 
-        if (source.RecurrenceRules?.Count > 1)
+        // RecurrenceRule silently returns only the first of several RRULEs; the raw properties still
+        // hold all of them, so count there.
+        if (source.Properties.AllOf("RRULE").Count() > 1)
         {
             if (settingsProvider.AllowIncompleteMappingIfMoreThanOneItem())
                 Console.WriteLine("More than one RecurrenceRule, can only convert the first.");
             else
                 throw new Exception("More than one RecurrenceRule. This is only allowed if AllowIncompleteMappingIfMoreThanOneItem is true.");
         }
-        destination.RepeatNew = CreateGTDRepeatInfoModel(source.RecurrenceRules?.FirstOrDefault());
+        destination.RepeatNew = CreateGTDRepeatInfoModel(source.RecurrenceRule);
     }
 
     private static void MapHide(Todo source, GTDTaskModel destination)
@@ -102,7 +104,7 @@ public class AfterMapTodoFromIntermediateFormat : IMappingAction<Todo, GTDTaskMo
             destination.HideUntil = new DateTimeOffset(hideUntil.Value).ToUnixTimeMilliseconds();
     }
 
-    private static GTDRepeatInfoModel? CreateGTDRepeatInfoModel(RecurrencePattern? recurrencePattern)
+    private static GTDRepeatInfoModel? CreateGTDRepeatInfoModel(RecurrenceRule? recurrencePattern)
     {
         if (recurrencePattern == null)
             return null;

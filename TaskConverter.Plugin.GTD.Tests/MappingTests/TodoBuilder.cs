@@ -24,7 +24,7 @@ public class TodoBuilder
     private CalDateTime _created = new(DateTime.UtcNow);
     private CalDateTime _lastModified = new(DateTime.UtcNow);
     private readonly IList<string> _categories = [];
-    private readonly List<RecurrencePattern> _recurrencePatterns = [];
+    private readonly List<RecurrenceRule> _recurrenceRules = [];
     private readonly List<Alarm> _alarms = [];
     private string _status = ToDoParticipationStatus.InProcess;
 
@@ -80,9 +80,9 @@ public class TodoBuilder
         return this;
     }
 
-    public TodoBuilder AddRecurrenceRule(RecurrencePattern recurrencePattern)
+    public TodoBuilder AddRecurrenceRule(RecurrenceRule recurrenceRule)
     {
-        _recurrencePatterns.Add(recurrencePattern);
+        _recurrenceRules.Add(recurrenceRule);
         return this;
     }
 
@@ -106,11 +106,12 @@ public class TodoBuilder
             Description = _description,
             Created = _created,
             LastModified = _lastModified,
-            RecurrenceRules = _recurrencePatterns,
             Categories = _categories,
             Status = _status,
         };
         _alarms.ForEach(a => todo.Alarms.Add(a));
+        // Raw properties, because the RecurrenceRule property holds only one rule.
+        _recurrenceRules.ForEach(r => todo.Properties.Add(new CalendarProperty("RRULE", r)));
 
         return todo;
     }
