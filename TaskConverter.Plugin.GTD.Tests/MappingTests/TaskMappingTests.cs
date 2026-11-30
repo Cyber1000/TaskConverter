@@ -1,3 +1,4 @@
+using Ical.Net.Serialization;
 using Ical.Net;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
@@ -573,6 +574,15 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
         Assert.Equal(15, MapReminder(TodoWithRelativeTrigger(null, writtenByConverter: true)));
 
     [Fact]
+    public void Map_RelativeTriggerRelatedStartWithoutDtStart_FallsBackToDue()
+    {
+        var todo = TodoWithRelativeTrigger("START", writtenByConverter: false);
+        todo.DtStart = null;
+
+        Assert.Equal(15, MapReminder(todo));
+    }
+
+    [Fact]
     public void MapToIntermediateFormat_RelativeReminder_IsWrittenRelatedToDue()
     {
         var gtdDataModel = CreateGTDDataModelWithTask([CreateGTDDataTaskModelBuilder().WithReminder(15)]);
@@ -581,6 +591,9 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
 
         var trigger = Assert.Single(GetTodoById(calendar, TestConstants.DefaultTaskId)!.Alarms).Trigger!;
         Assert.Equal("END", trigger.Parameters.Get("RELATED"));
+        // The serialized text is what a client reads; Ical.Net drops Trigger.Related there.
+        var icsText = new CalendarSerializer().SerializeToString(calendar)!;
+        Assert.Contains("TRIGGER;VALUE=DURATION;RELATED=END:-PT15M", icsText);
     }
 
     [Fact]

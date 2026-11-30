@@ -35,6 +35,7 @@ public class MapReminderFromIntermediateFormat(DateTimeZone dateTimeZone) : IVal
         var before = (-alarm.Duration.Value).ToTimeSpanUnspecified();
 
         // GTD's fixed offsets count from the due date, so a start-relative trigger becomes absolute.
+        // Without DTSTART (invalid per RFC 5545 3.8.6.3) it falls back to the due date.
         if (IsRelatedToStart(alarm, source) && source.DtStart != null)
             return source.DtStart.GetInstant(DateTimeZone).ToUnixTimeMilliseconds() - (long)before.TotalMilliseconds;
 
@@ -52,6 +53,8 @@ public class MapReminderFromIntermediateFormat(DateTimeZone dateTimeZone) : IVal
     // RFC 5545: without RELATED a relative trigger counts from the start. Files this converter wrote
     // before it set RELATED=END meant the due date; their X-DGT-* properties give them away.
     // Trigger.Related reads "START" for an absent parameter, so the raw parameter decides.
+    // Known limit: a client that edits a converter file and writes a start-relative trigger without
+    // RELATED is read as due-relative; that file cannot be told apart from an old one.
     private static bool IsRelatedToStart(Ical.Net.DataTypes.Trigger trigger, Todo source)
     {
         var related = trigger.Parameters.Get("RELATED");
