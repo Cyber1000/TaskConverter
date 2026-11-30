@@ -27,30 +27,37 @@ public class MapReminderFromIntermediateFormat(DateTimeZone dateTimeZone) : IVal
             return -1;
 
         if (alarm.DateTime != null)
-        {
             return alarm.DateTime.GetInstant(DateTimeZone).ToUnixTimeMilliseconds();
-        }
-        else if (source.Due == null)
-        {
+
+        if (!alarm.Duration.HasValue)
             return -1;
-        }
-        else
-        {
-            var dueDate = source.Due.GetInstant(DateTimeZone).ToUnixTimeMilliseconds();
-            if (alarm.Duration.HasValue)
-            {
-                // attention: alarm.Duration is negative, so we have to invert this here
-                var duration = -alarm.Duration.Value;
-                foreach (var fixedDiffFromDueDateInMinutes in fixedDiffsFromDueDate)
-                {
-                    if (fixedDiffFromDueDateInMinutes == duration.ToTimeSpanUnspecified().TotalMinutes)
-                    {
-                        return fixedDiffFromDueDateInMinutes;
-                    }
-                }
-                return dueDate - (long)duration.ToTimeSpanUnspecified().TotalMilliseconds;
-            }
+        // attention: alarm.Duration is negative, so we have to invert this here
+        var before = (-alarm.Duration.Value).ToTimeSpanUnspecified();
+
+        // GTD's fixed offsets count from the due date, so a start-relative trigger becomes absolute.
+        if (IsRelatedToStart(alarm, source) && source.DtStart != null)
+            return source.DtStart.GetInstant(DateTimeZone).ToUnixTimeMilliseconds() - (long)before.TotalMilliseconds;
+
+        if (source.Due == null)
             return -1;
+
+        foreach (var fixedDiffFromDueDateInMinutes in fixedDiffsFromDueDate)
+        {
+            if (fixedDiffFromDueDateInMinutes == before.TotalMinutes)
+                return fixedDiffFromDueDateInMinutes;
         }
+        return source.Due.GetInstant(DateTimeZone).ToUnixTimeMilliseconds() - (long)before.TotalMilliseconds;
+    }
+
+    // RFC 5545: without RELATED a relative trigger counts from the start. Files this converter wrote
+    // before it set RELATED=END meant the due date; their X-DGT-* properties give them away.
+    // Trigger.Related reads "START" for an absent parameter, so the raw parameter decides.
+    private static bool IsRelatedToStart(Ical.Net.DataTypes.Trigger trigger, Todo source)
+    {
+        var related = trigger.Parameters.Get("RELATED");
+        if (related != null)
+            return string.Equals(related, "START", StringComparison.OrdinalIgnoreCase);
+
+        return !source.Properties.Any(p => p.Name.StartsWith("X-DGT-", StringComparison.OrdinalIgnoreCase));
     }
 }

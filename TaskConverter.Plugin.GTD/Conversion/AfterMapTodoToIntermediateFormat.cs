@@ -114,6 +114,9 @@ public class AfterMapTodoToIntermediateFormat : IMappingAction<GTDTaskModel, Tod
         {
             trigger = new Trigger { Duration = Ical.Net.DataTypes.Duration.FromMinutes(-(int)reminder) };
             trigger.SetValueType("DURATION");
+            // GTD reminders count from the due date; without RELATED=END a client counts from DTSTART.
+            // Set as parameter: Ical.Net does not serialize Trigger.Related.
+            trigger.Parameters.Set("RELATED", "END");
         }
 
         return new Alarm { Trigger = trigger };

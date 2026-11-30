@@ -538,6 +538,51 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
         Assert.Equal(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(), task.HideUntil);
     }
 
+    private Todo TodoWithRelativeTrigger(string? related, bool writtenByConverter)
+    {
+        var trigger = new Trigger { Duration = Ical.Net.DataTypes.Duration.FromMinutes(-15) };
+        if (related != null)
+            trigger.Parameters.Set("RELATED", related);
+        var todo = Create.A.Todo().AddAlarm(new Alarm { Trigger = trigger }).Build();
+        todo.DtStart = new CalDateTime(new DateTime(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc));
+        todo.Due = new CalDateTime(new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc));
+        if (writtenByConverter)
+            todo.Properties.Add(new CalendarProperty(IntermediateFormatPropertyNames.Starred, "false"));
+        return todo;
+    }
+
+    private long MapReminder(Todo todo) =>
+        Assert.Single(TestConverter.MapFromIntermediateFormat(Create.A.Calendar().WithTask(todo).Build()).Task!).Reminder;
+
+    private static readonly long FifteenMinutesBeforeStart = new DateTimeOffset(2026, 3, 1, 7, 45, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+
+    [Fact]
+    public void Map_RelativeTriggerWithoutRelated_CountsFromStart() =>
+        Assert.Equal(FifteenMinutesBeforeStart, MapReminder(TodoWithRelativeTrigger(null, writtenByConverter: false)));
+
+    [Fact]
+    public void Map_RelativeTriggerRelatedStart_CountsFromStartEvenInConverterFiles() =>
+        Assert.Equal(FifteenMinutesBeforeStart, MapReminder(TodoWithRelativeTrigger("START", writtenByConverter: true)));
+
+    [Fact]
+    public void Map_RelativeTriggerRelatedEnd_IsTheFixedOffsetBeforeDue() =>
+        Assert.Equal(15, MapReminder(TodoWithRelativeTrigger("END", writtenByConverter: false)));
+
+    [Fact]
+    public void Map_RelativeTriggerWithoutRelatedInOldConverterFile_CountsFromDue() =>
+        Assert.Equal(15, MapReminder(TodoWithRelativeTrigger(null, writtenByConverter: true)));
+
+    [Fact]
+    public void MapToIntermediateFormat_RelativeReminder_IsWrittenRelatedToDue()
+    {
+        var gtdDataModel = CreateGTDDataModelWithTask([CreateGTDDataTaskModelBuilder().WithReminder(15)]);
+
+        var (calendar, _) = GetMappedInfo(gtdDataModel);
+
+        var trigger = Assert.Single(GetTodoById(calendar, TestConstants.DefaultTaskId)!.Alarms).Trigger!;
+        Assert.Equal("END", trigger.Parameters.Get("RELATED"));
+    }
+
     [Fact]
     public void Map_AbsoluteTriggerWithoutCarriedAlarm_BecomesAlarmInConfiguredZone()
     {
