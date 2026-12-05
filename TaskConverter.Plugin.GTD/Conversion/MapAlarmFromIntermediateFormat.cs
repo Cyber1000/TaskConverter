@@ -38,6 +38,6 @@ public class MapAlarmFromIntermediateFormat(DateTimeZone dateTimeZone) : IValueR
         // An alarm is transported whether or not it has already passed. Comparing against the clock
         // made the result depend on when the conversion ran: the same file converted differently
         // tomorrow, and 18 tasks in the backup lost their alarm because it lies in the future.
-        return Instant.FromDateTimeUtc(alarm.DateTime.Value.ToUniversalTime()).InZone(DateTimeZone).LocalDateTime;
+        return alarm.DateTime.GetLocalDateTime(DateTimeZone);
     }
 }

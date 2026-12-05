@@ -471,6 +471,20 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
     }
 
     [Fact]
+    public void Map_AbsoluteTriggerWithoutCarriedAlarm_BecomesAlarmInConfiguredZone()
+    {
+        // A foreign VTODO: only the VALARM trigger, no carried alarm property.
+        var trigger = new Trigger { DateTime = new CalDateTime(new DateTime(2023, 2, 26, 9, 0, 0, DateTimeKind.Utc)) };
+        var todo = Create.A.Todo().AddAlarm(new Alarm { Trigger = trigger }).Build();
+        var calendar = Create.A.Calendar().WithTask(todo).Build();
+
+        var gtdDataModel = TestConverter.MapFromIntermediateFormat(calendar);
+
+        // 09:00 UTC is 10:00 in Europe/Vienna (TestSettingsProvider), whatever zone the machine is in.
+        Assert.Equal(new LocalDateTime(2023, 2, 26, 10, 0), Assert.Single(gtdDataModel.Task!).Alarm);
+    }
+
+    [Fact]
     public void Map_MultipleAlarmsWithFalseAllowIncompleteMappingIfMoreThanOneItem_ThrowsException()
     {
         CurrentSettingsProvider.AllowIncompleteMappingIfMoreThanOneItem = false;
@@ -611,8 +625,8 @@ public class TaskMappingTests(IConversionService<GTDDataModel> testConverter, IC
         Assert.Equal(gtdTaskModel.DueDate, taskAppTaskModel.Due!.GetLocalDateTime(CurrentDateTimeZone));
         Assert.Equal(gtdTaskModel.Completed, taskAppTaskModel.Completed!.GetLocalDateTime(CurrentDateTimeZone));
         var hideUntil = taskAppTaskModel.Properties.Get<CalDateTime>(IntermediateFormatPropertyNames.HideUntil);
-        var hideUntilMilliseconds = new DateTimeOffset(hideUntil?.Value ?? new DateTime()).ToUnixTimeMilliseconds();
-        Assert.Equal(gtdTaskModel.HideUntil, hideUntilMilliseconds);
+        Assert.NotNull(hideUntil);
+        Assert.Equal(gtdTaskModel.HideUntil, hideUntil.GetInstant().ToUnixTimeMilliseconds());
     }
 
     private void AssertTaskKeywords(GTDTaskModel gtdTaskModel, Calendar taskAppDataModel)

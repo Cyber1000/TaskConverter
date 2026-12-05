@@ -101,7 +101,7 @@ public class AfterMapTodoFromIntermediateFormat : IMappingAction<Todo, GTDTaskMo
     {
         var hideUntil = source.Properties.GetCalDateTime(IntermediateFormatPropertyNames.HideUntil);
         if (hideUntil != null)
-            destination.HideUntil = new DateTimeOffset(hideUntil.Value).ToUnixTimeMilliseconds();
+            destination.HideUntil = hideUntil.GetInstant().ToUnixTimeMilliseconds();
     }
 
     private static GTDRepeatInfoModel? CreateGTDRepeatInfoModel(RecurrenceRule? recurrencePattern)

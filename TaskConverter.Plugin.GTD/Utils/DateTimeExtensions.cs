@@ -12,7 +12,9 @@ namespace TaskConverter.Plugin.GTD.Utils
 
         public static Instant GetInstant(this CalDateTime dateTime)
         {
-            return Instant.FromDateTimeUtc(DateTime.SpecifyKind(dateTime.Value, DateTimeKind.Utc));
+            // Value has DateTimeKind.Unspecified even for UTC; anything that reads it as local time
+            // (new DateTimeOffset, ToUniversalTime) shifts by the machine's offset. AsUtc honours the TZID.
+            return Instant.FromDateTimeUtc(dateTime.AsUtc);
         }
 
         public static CalDateTime GetCalDateTime(this LocalDateTime localDateTime, DateTimeZone timeZone)
