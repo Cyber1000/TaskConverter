@@ -57,8 +57,10 @@ public static class KeyWordMetaDataExtensions
         if (string.IsNullOrWhiteSpace(isoString))
             return new CalDateTime(DateTime.MinValue);
 
+        // GetStringRepresentation writes the UTC wall time without a "Z" (CalDateTime.Value is
+        // Unspecified), so an unmarked value is UTC, not a floating time in the configured zone.
         if (DateTime.TryParse(isoString, null, System.Globalization.DateTimeStyles.RoundtripKind, out var dt))
-            return new CalDateTime(dt);
+            return new CalDateTime(dt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(dt, DateTimeKind.Utc) : dt.ToUniversalTime());
 
         return new CalDateTime(DateTime.MinValue);
     }
